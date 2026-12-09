@@ -20,8 +20,8 @@
 ![Platform](https://img.shields.io/badge/platform-Linux-333?style=flat-square&logo=linux&logoColor=white)
 ![GTK4](https://img.shields.io/badge/GTK-4.0-4A90D9?style=flat-square&logo=gtk&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![Settings](https://img.shields.io/badge/settings-689-success?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-285%20passing-brightgreen?style=flat-square)
+![Settings](https://img.shields.io/badge/settings-699-success?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-345%20passing-brightgreen?style=flat-square)
 ![Packages](https://img.shields.io/badge/packages-deb%20%7C%20rpm%20%7C%20pkgbuild-orange?style=flat-square)
 
 </div>
@@ -34,10 +34,10 @@ Grab the package for your distribution from [Releases](https://github.com/jegly/
 
 | Distribution | Command |
 |---|---|
-| **Debian · Ubuntu · Mint · Pop!\_OS · elementary · Zorin** | `sudo apt install ./oss_1.1.1_all.deb` |
-| **Arch · Manjaro · EndeavourOS · CachyOS** | `sudo pacman -U oss-1.1.0-1-any.pkg.tar.*` |
-| **Fedora · Nobara · RHEL · Rocky · Alma** | `sudo dnf install oss-1.1.0-1.noarch.rpm oss-fonts-1.1.0-1.noarch.rpm` |
-| **openSUSE Tumbleweed · Leap** | `sudo zypper install oss-1.1.0-1.noarch.rpm oss-fonts-1.1.0-1.noarch.rpm` |
+| **Debian · Ubuntu · Mint · Pop!\_OS · elementary · Zorin** | `sudo apt install ./oss_1.2.0_all.deb` |
+| **Arch · Manjaro · EndeavourOS · CachyOS** | `sudo pacman -U oss-1.2.0-1-any.pkg.tar.*` |
+| **Fedora · Nobara · RHEL · Rocky · Alma** | `sudo dnf install oss-1.2.0-1.noarch.rpm oss-fonts-1.2.0-1.noarch.rpm` |
+| **openSUSE Tumbleweed · Leap** | `sudo zypper install oss-1.2.0-1.noarch.rpm oss-fonts-1.2.0-1.noarch.rpm` |
 
 The RPM ships the typefaces separately, so install both or the interface falls back to system fonts.
 
@@ -46,15 +46,15 @@ The RPM ships the typefaces separately, so install both or the interface falls b
 <!-- release-checksums:start -->
 | File | SHA-256 |
 |---|---|
-| `oss_1.1.1_all.deb` | *sha256:0b25d48f40a1017577807cab050e47f3f9c7580714ddd179a0d874c57f1a9da4* |
+| `oss_1.2.0_all.deb` | *filled in by the release workflow* |
 
 Verify a download:
 
 ```bash
-sha256sum oss_1.1.1_all.deb
+sha256sum oss_1.2.0_all.deb
 ```
 
-The [build attestation](https://github.com/jegly/OSS/attestations) shows it was built by this repository's release workflow (with the GitHub CLI: `gh attestation verify oss_1.1.1_all.deb --repo jegly/OSS`).
+The [build attestation](https://github.com/jegly/OSS/attestations) shows it was built by this repository's release workflow (with the GitHub CLI: `gh attestation verify oss_1.2.0_all.deb --repo jegly/OSS`).
 <!-- release-checksums:end -->
 
 Or let it work out which one your system wants, build it, and install it:
@@ -66,7 +66,7 @@ Or let it work out which one your system wants, build it, and install it:
 It reads `/etc/os-release` the same way the app does, prints the exact command before running it, and takes `--dry-run` if you want to see that first. It downloads nothing.
 
 > [!IMPORTANT]
-> Read [Distro support](#distro-support) before installing on Arch or Fedora. 672 of the 689 settings apply everywhere, but a handful of sections are still Debian-shaped and are skipped rather than applied there.
+> Read [Distro support](#distro-support) before installing on Arch or Fedora. 682 of the 699 settings apply everywhere, but a handful of sections are still Debian-shaped and are skipped rather than applied there.
 
 ### Requirements
 
@@ -126,7 +126,7 @@ What's missing was never the mechanism. It's that almost nobody turns them on, b
 
 | | Preview | Undo | Verifies it took | Scope |
 |---|---|---|---|---|
-| **OSS** | Full file diff | Transaction rollback | Reads back live state | 689 settings, 27 areas |
+| **OSS** | Full file diff | Transaction rollback | Reads back live state | 699 settings, 27 areas |
 | Lynis and other auditors | — | — | — | Reports only, you fix it |
 | SCAP / OpenSCAP | Profile-level | — | Scan re-run | Compliance reporting |
 | Hardening scripts | — | — | — | Applies blind |
@@ -158,7 +158,7 @@ What's missing was never the mechanism. It's that almost nobody turns them on, b
 
 ## What's in it
 
-**26 sections, 689 settings.** All of it lives in TOML data files under `data/catalogue/`, so adding a setting means editing data, not code.
+**27 sections, 699 settings.** All of it lives in TOML data files under `data/catalogue/`, so adding a setting means editing data, not code.
 
 | Group | Sections |
 |---|---|
@@ -239,7 +239,7 @@ These still do **not** translate:
 
 `updates` is the only section whose target file has no equivalent at all, so it declares `families = ["debian"]` and is skipped entirely elsewhere — in the GUI and independently in the helper. Substituting only a reload command would be worse than leaving it alone: the command would run happily while the file it was meant to activate sat where nothing reads it.
 
-**The Arch and RPM packages are still behind the Debian one**, but much less so than before: 672 of the 689 settings apply everywhere, and the sections that don't are skipped honestly rather than written and ignored.
+**The Arch and RPM packages are still behind the Debian one**, but much less so than before: 682 of the 699 settings apply everywhere, and the sections that don't are skipped honestly rather than written and ignored.
 
 ### Why no AppImage, Flatpak or Snap
 
@@ -294,7 +294,7 @@ Terminal palettes were designed for terminal text, and a fair few fall well unde
 
 Contributions are very welcome. This is a large idea with a lot of surface still open, and most of what's missing doesn't need deep knowledge of the codebase — it needs someone who knows a distro, or a subsystem, better than I do.
 
-**The biggest gap is distro support.** 672 of the 689 settings already work everywhere; the rest are Debian-shaped, and each one is a self-contained piece of work:
+**The biggest gap is distro support.** 682 of the 699 settings already work everywhere; the rest are Debian-shaped, and each one is a self-contained piece of work:
 
 | Where help is most useful | What it involves |
 |---|---|

@@ -416,6 +416,7 @@ class ReviewDialog(Adw.Window):
                 "fstab": "mount option change (remount-tested first)",
                 "bootloader": "boot password",
                 "usb": "USB policy",
+                "usb_ports": "USB port data block",
                 "filemode": "file or folder permission change",
             }
             for key, value in extras.items():
@@ -677,7 +678,30 @@ class ApplyProgressDialog(Adw.Window):
             # for as long as it took, which is indistinguishable from a crash.
             self._on_progress("Re-reading system state")
             facts = probe.gather(self.window.catalogue)
+            self._verify_gsettings(outcome, facts, selection)
         GLib.idle_add(self._finish, outcome, user_results, facts)
+
+    def _verify_gsettings(self, outcome, facts, selection: dict[str, str]) -> None:
+        """Read back the desktop flags here, as the user.
+
+        The root helper cannot see the user's dconf, so it leaves gsettings
+        flags out of its outcomes; this is the only place they get checked.
+        """
+        catalogue = self.window.catalogue
+        for flag_id, value in selection.items():
+            flag = catalogue.get(flag_id)
+            if flag is None:
+                continue
+            section = catalogue.section(flag.section)
+            if section.syntax not in ("gsettings", "usercmd") or render.section_skip_reason(section):
+                continue
+            state = probe.flag_state(section, flag, facts, value).state
+            if state is probe.State.APPLIED:
+                outcome.outcomes[flag_id] = "applied"
+            elif state is probe.State.INVALID:
+                outcome.outcomes[flag_id] = "failed"
+            else:
+                outcome.outcomes[flag_id] = "didnt-take"
 
     def _finish(self, outcome: privileged.ApplyOutcome, user_results: list, facts=None) -> bool:
         """Swap the spinner for the result. Never leaves the dialog mid-air.

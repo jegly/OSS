@@ -454,6 +454,41 @@ def _gsettings_commands(pairs: list[tuple[Flag, str]]) -> list[Command]:
     return cmds
 
 
+#: The ibus steps, in order. Each is wrapped so a step that has nothing to do —
+#: no daemon running, im-config not installed on this distribution — is not
+#: reported as a failure.
+IBUS_OFF_UNIT = "org.freedesktop.IBus.session.GNOME.service"
+
+
+def _usercmd_commands(pairs: list[tuple[Flag, str]]) -> list[Command]:
+    cmds = []
+    for flag, value in pairs:
+        if flag.key != "ibus" or value != "off":
+            raise RenderError(f"unknown per-user command flag {flag.id!r}")
+        cmds.extend(
+            [
+                Command(
+                    ("/bin/sh", "-c", "pkill -x ibus-daemon || true"),
+                    "stop ibus-daemon",
+                    user=True,
+                ),
+                Command(
+                    ("/bin/sh", "-c",
+                     "if command -v im-config >/dev/null 2>&1; "
+                     "then im-config -n none; fi"),
+                    "im-config -n none",
+                    user=True,
+                ),
+                Command(
+                    ("/usr/bin/systemctl", "--user", "mask", IBUS_OFF_UNIT),
+                    f"mask {IBUS_OFF_UNIT} (user)",
+                    user=True,
+                ),
+            ]
+        )
+    return cmds
+
+
 # --------------------------------------------------------------------------- #
 
 
@@ -480,6 +515,9 @@ def render_section(
         return plan
     if section.syntax == "gsettings":
         plan.user_commands.extend(_gsettings_commands(all_pairs))
+        return plan
+    if section.syntax == "usercmd":
+        plan.user_commands.extend(_usercmd_commands(all_pairs))
         return plan
     if section.syntax == "special":
         # ufw / fstab / permissions / usb carry their own payload types; they are

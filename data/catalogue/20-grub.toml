@@ -872,3 +872,45 @@ why     = "Closes BadUSB and malicious-HID attacks at the door: a device that is
 risk    = "breaking"
 reboot  = true
 breaks  = "Every USB device is dead on arrival, including the keyboard you would use to authorise it. Only sensible alongside USBGuard, which is what the usb section configures."
+
+[[flag]]
+id      = "vdso32_off"
+group   = "grub / misc"
+key     = "vdso32"
+value   = "0"
+default = ""
+title   = "No 32-bit vDSO"
+desc    = "Do not map the 32-bit vDSO into 32-bit processes"
+why     = "Removes a fixed page that exists only for 32-bit programs"
+help    = "Pointless to leave on when nothing 32-bit runs. Pairs with ia32_emulation=0, which removes 32-bit programs entirely."
+risk    = "caution"
+reboot  = true
+breaks  = "32-bit programs (old games, Wine, Steam)"
+
+[[flag]]
+id      = "proc_mem_force_override_never"
+group   = "grub / misc"
+key     = "proc_mem.force_override"
+value   = "never"
+default = "ptrace"
+title   = "Block /proc/pid/mem overrides"
+desc    = "Never let writes to /proc/pid/mem bypass memory protections"
+why     = "Writing through /proc/pid/mem can modify read-only mappings, including code — a common way to inject into a process"
+help    = "Needs Linux 6.12 or newer; an older kernel just ignores the parameter."
+needs   = ["kernel>=6.12"]
+risk    = "caution"
+reboot  = true
+breaks  = "Debuggers and instrumentation that patch read-only memory through /proc/pid/mem"
+
+[[flag]]
+id      = "cgroup_no_v1_all"
+group   = "grub / misc"
+key     = "cgroup_no_v1"
+value   = "all"
+default = ""
+title   = "cgroup v2 only"
+desc    = "Do not mount any cgroup v1 controllers"
+why     = "The v1 interface has a long record of container-escape bugs (release_agent); v2 removed it"
+risk    = "caution"
+reboot  = true
+breaks  = "Old container runtimes and tools that need cgroup v1"

@@ -86,6 +86,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.bootloader_change: dict = {}
         #: The staged USBGuard policy.
         self.usb_change: dict = {}
+        #: Port key ("1-2,4-1") -> True to block its data, False to unblock.
+        self.usb_port_changes: dict[str, bool] = {}
+        #: Names rules.conf blocks right now; None until read (root-only file).
+        self.usb_ports_blocked: set[str] | None = None
         #: "snap:plug" -> connect|disconnect.
         self.snap_changes: dict[str, str] = {}
         #: Kernel modules staged for blacklisting by the debloat browser. Kept
@@ -870,6 +874,10 @@ class MainWindow(Adw.ApplicationWindow):
             extras["bootloader"] = dict(self.bootloader_change)
         if self.usb_change:
             extras["usb"] = dict(self.usb_change)
+        if self.usb_port_changes:
+            block = sorted({n for k, on in self.usb_port_changes.items() if on for n in k.split(",")})
+            unblock = sorted({n for k, on in self.usb_port_changes.items() if not on for n in k.split(",")})
+            extras["usb_ports"] = {"block": block, "unblock": unblock}
         if self.filemode_changes:
             extras["filemode"] = dict(self.filemode_changes)
         if self.module_blacklist:
@@ -911,6 +919,7 @@ class MainWindow(Adw.ApplicationWindow):
             + len(self.permission_changes)
             + len(self.fstab_changes)
             + len(self.usb_change)
+            + len(self.usb_port_changes)
             + len(self.snap_changes)
             + len(self.package_removals)
             + len(self.module_blacklist)
@@ -1008,7 +1017,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.apparmor = apparmor_module.read_unprivileged()
         for staged in (self.sandbox_changes, self.permission_changes,
                        self.fstab_changes, self.bootloader_change, self.usb_change,
-                       self.snap_changes, self.package_removals, self.module_blacklist,
+                       self.usb_port_changes, self.snap_changes, self.package_removals, self.module_blacklist,
                        self.filemode_changes,
                        self.account_delete_users, self.account_delete_groups,
                        self.account_remove_member):
@@ -1067,8 +1076,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.apparmor = apparmor_module.read_unprivileged()
         for staged in (
             self.sandbox_changes, self.permission_changes, self.fstab_changes,
-            self.usb_change, self.snap_changes, self.package_removals,
-            self.module_blacklist, self.filemode_changes, self.account_delete_users,
+            self.usb_change, self.usb_port_changes, self.snap_changes,
+            self.package_removals, self.module_blacklist, self.filemode_changes, self.account_delete_users,
             self.account_delete_groups, self.account_remove_member,
         ):
             staged.clear()

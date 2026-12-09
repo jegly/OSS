@@ -320,6 +320,22 @@ def read_units() -> dict[str, str]:
 GSETTINGS_TIMEOUT = 3
 
 
+#: ``gsettings`` prefixes values whose GVariant type is not obvious from the
+#: text: ``uint32 300``, ``int64 5``, ``double 1.5``, ``@as []``. The catalogue
+#: writes the bare value (``300``), so without stripping the prefix every
+#: numeric key compared unequal to what had just been applied and read as
+#: "did not take".
+_GVARIANT_TYPE_PREFIX = re.compile(
+    r"^(?:(?:u?int(?:16|32|64)|byte|double|handle)\s+|@[a-z0-9()\[\]{}]+\s+)"
+)
+
+
+def _plain_gvariant(text: str) -> str:
+    text = text.strip()
+    text = _GVARIANT_TYPE_PREFIX.sub("", text)
+    return text.strip("'")
+
+
 def read_gsettings(keys: list[str]) -> dict[str, str]:
     """Current value of each ``"schema key"`` pair, as gsettings prints it.
 
@@ -355,7 +371,7 @@ def read_gsettings(keys: list[str]) -> dict[str, str]:
         for line in raw.splitlines():
             parts = line.split(" ", 2)
             if len(parts) == 3 and parts[0] == schema:
-                found[parts[1]] = parts[2].strip().strip("'")
+                found[parts[1]] = _plain_gvariant(parts[2])
         for key in schema_keys:
             if key in found:
                 out[f"{schema} {key}"] = found[key]
@@ -425,8 +441,41 @@ def sudo_implementation() -> str:
     return "unknown"
 
 
+def kernel_config_has(option: str) -> bool | None:
+    """Whether the running kernel was built with ``CONFIG_<option>=y``.
+
+    ``None`` when the build config cannot be read, so callers can treat
+    "unknown" as available rather than hiding a setting on a guess.
+    """
+    release = os.uname().release
+    for path in (f"/boot/config-{release}", "/proc/config.gz"):
+        try:
+            if path.endswith(".gz"):
+                import gzip
+
+                with gzip.open(path, "rt", encoding="utf-8", errors="replace") as stream:
+                    text = stream.read()
+            else:
+                text = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        return f"CONFIG_{option}=y" in text.splitlines()
+    return None
+
+
 #: Capability tokens a flag can declare a dependency on, and how to test each.
 def has_capability(token: str) -> bool:
+    if token.startswith("kernel>="):
+        # An unknown boot parameter is not rejected, only logged and passed to
+        # userspace — so on an older kernel it would look applied and do nothing.
+        want = tuple(int(x) for x in token[len("kernel>="):].split("."))
+        have = tuple(int(x) for x in re.findall(r"\d+", os.uname().release)[: len(want)])
+        return have >= want
+    if token == "bpf-jit-optional":
+        # Ubuntu and Fedora build with CONFIG_BPF_JIT_ALWAYS_ON: the kernel then
+        # rejects net.core.bpf_jit_enable=0 with EINVAL, and one rejected key
+        # makes `sysctl --system` exit non-zero, which rolls the whole apply back.
+        return kernel_config_has("BPF_JIT_ALWAYS_ON") is not True
     if token == "gnu-sudo":
         # "unknown" is treated as available: better to let visudo have the final
         # say than to hide a flag because a version string could not be parsed.
@@ -446,6 +495,18 @@ def has_capability(token: str) -> bool:
 
 
 def capability_reason(token: str) -> str:
+    if token.startswith("kernel>="):
+        return (
+            f"Needs Linux {token[len('kernel>='):]} or newer; this is "
+            f"{os.uname().release}. An older kernel ignores the parameter, so it "
+            "would look applied and do nothing."
+        )
+    if token == "bpf-jit-optional":
+        return (
+            "This kernel is built with CONFIG_BPF_JIT_ALWAYS_ON, so the BPF JIT "
+            "cannot be turned off — the kernel rejects the value. Use the "
+            "bpf_jit_harden setting instead."
+        )
     if token == "gnu-sudo":
         return (
             "This directive only exists in GNU sudo. Ubuntu 26.04 ships sudo-rs, "
@@ -761,6 +822,19 @@ def live_value(section: Section, flag: Flag, facts: SystemFacts) -> tuple[str | 
         if state in ("disabled", "enabled"):
             return ("disable" if state == "disabled" else "enabled"), "ok"
         return state, "ok"
+
+    if syntax == "usercmd":
+        # ibus counts as off when its user unit is masked and no daemon is left.
+        masked = subprocess.run(
+            ["/usr/bin/systemctl", "--user", "is-enabled",
+             "org.freedesktop.IBus.session.GNOME.service"],
+            capture_output=True, text=True, timeout=GSETTINGS_TIMEOUT, check=False,
+        ).stdout.strip() == "masked" if shutil.which("systemctl") else False
+        running = subprocess.run(
+            ["/usr/bin/pgrep", "-x", "ibus-daemon"],
+            capture_output=True, timeout=GSETTINGS_TIMEOUT, check=False,
+        ).returncode == 0 if shutil.which("pgrep") else False
+        return ("off" if masked and not running else "on"), "ok"
 
     if syntax == "gsettings":
         value = facts.gsettings.get(flag.key)

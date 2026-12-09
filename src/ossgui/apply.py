@@ -41,6 +41,7 @@ from . import sandbox as sandbox_module
 from . import packages as packages_module
 from . import snapd as snapd_module
 from . import usb as usb_module
+from . import usbports as usbports_module
 from .catalogue import Catalogue
 from .render import ALLOWED_COMMANDS, Plan
 
@@ -80,6 +81,8 @@ class Result:
     apparmor: dict = field(default_factory=dict)
     #: Integrity results: package verification, or a baseline capture/check.
     integrity: dict = field(default_factory=dict)
+    #: Blocked USB port names, for the read-only query the usb page makes.
+    usb: dict = field(default_factory=dict)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -545,6 +548,8 @@ def apply_plan(
             apply_fstab(extras["fstab"], result, touched)
         if "usb" in extras:
             apply_usb(extras["usb"], result, touched)
+        if "usb_ports" in extras:
+            apply_usb_ports(extras["usb_ports"], result, touched)
         if "filemode" in extras:
             apply_filemode(extras["filemode"], result)
         if "debloat" in extras:
@@ -738,6 +743,13 @@ def read_back(
             skip_cache[section.id] = render.section_skip_reason(section)
         if skip_cache[section.id]:
             outcomes[flag_id] = "skipped"
+            continue
+
+        # gsettings writes the logged-in user's dconf, and this runs as root
+        # under pkexec with no session bus: the read above is always empty, so
+        # classifying here reported every desktop flag as "failed" whether or
+        # not it took. The GUI runs those commands itself and verifies them.
+        if section.syntax in ("gsettings", "usercmd"):
             continue
 
         state = probe.flag_state(section, flag, facts, value)
@@ -1153,6 +1165,61 @@ def apply_usb(
                 raise ApplyError(f"could not start usbguard: {output}")
 
 
+def read_usb_ports() -> Result:
+    """Read-only: which ports rules.conf blocks. The file is root-only."""
+    result = Result()
+    path = target_path(usb_module.RULES_PATH)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        text = ""
+    except OSError as exc:
+        result.ok = False
+        result.error = f"could not read {usb_module.RULES_PATH}: {exc}"
+        return result
+    result.usb = {
+        "blocked": sorted(usbports_module.blocked_names(text)),
+        "rules_present": bool(text.strip()),
+    }
+    return result
+
+
+def apply_usb_ports(
+    payload: dict, result: Result, touched: list[Path] | None = None
+) -> None:
+    """Block or unblock ports by editing rules.conf, then restart usbguard."""
+    registry = touched if touched is not None else []
+    path = target_path(usb_module.RULES_PATH)
+    if not Path(usb_module.USBGUARD).exists() and shutil.which("usbguard") is None:
+        raise ApplyError("usbguard is not installed")
+
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        text = ""
+    # An empty rules file means "block everything": refuse to create one that
+    # would, rather than quietly locking out the keyboard.
+    if not any(
+        line.split()[0] == "allow" for line in text.splitlines() if line.split()
+    ):
+        raise ApplyError(
+            "rules.conf has no allow rule, so USBGuard would block every device. "
+            "Add a policy first (for a blanket allow: a single line 'allow')."
+        )
+
+    new = usbports_module.edit_rules(text, payload["block"], payload["unblock"])
+    backup(path)
+    write_atomic(path, new, 0o600)
+    registry.append(path)
+    result.steps.append(Step("write", usb_module.RULES_PATH))
+
+    argv = ["/usr/bin/systemctl", "restart", "usbguard.service"]
+    code, output = run(argv)
+    result.steps.append(Step("command", " ".join(argv), code == 0, output))
+    if code != 0:
+        raise ApplyError(f"could not restart usbguard: {output}")
+
+
 def apply_apparmor(changes: dict[str, str], result: Result) -> None:
     """Set profile modes by managing the symlinks, then reloading each profile."""
     for change in apparmor_module.plan_changes(changes):
@@ -1380,6 +1447,8 @@ def run_payload(catalogue: Catalogue, payload: dict) -> Result:
         return read_firewall()
     if action == "read-apparmor":
         return read_apparmor()
+    if action == "read-usb-ports":
+        return read_usb_ports()
     if action == "integrity-verify":
         return integrity_verify()
     if action == "integrity-baseline":
@@ -1414,6 +1483,7 @@ def run_payload(catalogue: Catalogue, payload: dict) -> Result:
         "permissions": (permissions_module.from_payload, permissions_module.PermissionError_),
         "fstab": (fstab_module.from_payload, fstab_module.FstabError),
         "usb": (usb_module.from_payload, usb_module.UsbError),
+        "usb_ports": (usbports_module.from_payload, usbports_module.PortError),
         "filemode": (filemode_module.from_payload, filemode_module.ModeError),
         # Every module name is pattern-checked here, before it reaches a line in
         # modprobe.d — this runs as root and the names come from the GUI.

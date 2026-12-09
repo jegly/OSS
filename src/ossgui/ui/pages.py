@@ -21,6 +21,8 @@ from .. import permissions as permissions_module  # noqa: E402
 from .. import sandbox as sandbox_module  # noqa: E402
 from .. import tpm as tpm_module  # noqa: E402
 from .. import usb as usb_module  # noqa: E402
+from .. import usbports as usbports_module  # noqa: E402
+from .. import privileged  # noqa: E402
 
 
 def _column(*groups) -> Gtk.Widget:
@@ -877,7 +879,7 @@ class UsbPage(Gtk.Box):
         self.window._show_section(self.window.current_section)
 
     def _build(self) -> Gtk.Widget:
-        return _column(self._status_group(), self._devices_group())
+        return _column(self._status_group(), self._ports_group(), self._devices_group())
 
     def _status_group(self) -> Adw.PreferencesGroup:
         safe, reason = self.state.safe_to_enforce
@@ -930,6 +932,96 @@ class UsbPage(Gtk.Box):
             warn.add_prefix(icon)
             group.add(warn)
         return group
+
+    # -- per-port data blocking ------------------------------------------ #
+
+    def _ports_group(self) -> Adw.PreferencesGroup | None:
+        if not self.state.installed:
+            return None
+        detection = usbports_module.detect()
+        group = Adw.PreferencesGroup(
+            title="Block data per port",
+            description=(
+                "Stops USB data on a physical port; charging keeps working. Both "
+                "names of a port (USB 2.0 and SuperSpeed) are blocked together, "
+                "or a device would just fall back to the other one."
+            ),
+        )
+        blocked = self.window.usb_ports_blocked
+        if blocked is None:
+            row = _row(
+                "Current state not read yet",
+                "rules.conf is root-only, so reading which ports are blocked asks "
+                "for your password once.",
+            )
+            button = Gtk.Button(label="Read state", valign=Gtk.Align.CENTER)
+            button.add_css_class("suggested-action")
+            button.connect("clicked", self._on_read_ports)
+            row.add_suffix(button)
+            group.add(row)
+        if not detection.ports:
+            group.add(_row("No USB ports detected", "Nothing in sysfs looks like a connector."))
+            return group
+
+        for port in detection.ports:
+            group.add(self._port_row(port, blocked))
+        for note in detection.notes:
+            warn = _row("Note", note, lines=4)
+            icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+            warn.add_prefix(icon)
+            group.add(warn)
+        return group
+
+    def _port_row(self, port, blocked) -> Adw.ActionRow:
+        parts = [" + ".join(port.names)]
+        if port.devices:
+            parts.append("in use: " + ", ".join(port.devices))
+        if port.inferred:
+            parts.append("names paired by position")
+        row = _row(port.label, " · ".join(parts), lines=3)
+        if port.has_network or port.has_input:
+            what = "a network adapter" if port.has_network else "an input device"
+            icon = Gtk.Image.new_from_icon_name("dialog-warning-symbolic")
+            icon.add_css_class("status-differs")
+            icon.set_tooltip_text(f"{what} is plugged in here — blocking cuts it off")
+            row.add_prefix(icon)
+
+        known = blocked is not None
+        current = known and all(n in blocked for n in port.names)
+        wanted = self.window.usb_port_changes.get(port.key, current)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER, active=wanted, sensitive=known)
+        switch.set_tooltip_text("On = data blocked")
+        switch.connect("state-set", self._on_port_toggled, port, current)
+        row.add_suffix(switch)
+        return row
+
+    def _on_port_toggled(self, _switch, active: bool, port, current: bool) -> bool:
+        if active == current:
+            self.window.usb_port_changes.pop(port.key, None)
+        else:
+            self.window.usb_port_changes[port.key] = active
+        self.window._refresh_chrome()
+        return False
+
+    def _on_read_ports(self, button) -> None:
+        button.set_sensitive(False)
+        button.set_label("Reading…")
+
+        def worker() -> None:
+            outcome = privileged.read_usb_ports()
+            GLib.idle_add(self._ports_loaded, outcome)
+
+        import threading
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _ports_loaded(self, outcome) -> bool:
+        if not outcome.ok:
+            self.window.toast(outcome.error or "Could not read the USBGuard rules.")
+        else:
+            self.window.usb_ports_blocked = set(outcome.usb.get("blocked", []))
+        self._rebuild()
+        return False
 
     def _devices_group(self) -> Adw.PreferencesGroup:
         group = Adw.PreferencesGroup(

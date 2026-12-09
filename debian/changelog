@@ -1,3 +1,23 @@
+oss (1.2.0) unstable; urgency=medium
+
+  * Desktop and telemetry settings now apply and read back correctly. The
+    privileged helper re-read gsettings as root, where there is no session bus,
+    so it reported every desktop flag as failed; and typed values ("uint32 300")
+    never matched the catalogue's bare ("300"), so numeric keys never showed as
+    applied. The user-side read-back now decides.
+  * "Disable the BPF JIT" is hidden on kernels built with
+    CONFIG_BPF_JIT_ALWAYS_ON (Ubuntu, Fedora): the kernel rejects the value, and
+    one rejected key made `sysctl --system` fail and roll back the whole apply.
+  * New: per-port USB data blocking with USBGuard, with ports detected from
+    sysfs. Works with the Type-C, UCSI and Thunderbolt drivers blacklisted.
+  * New: disable ibus (stop the daemon, im-config none, mask the user unit).
+  * New flags: kexec_load_limit_reboot/panic, abi.vsyscall32, strict conntrack
+    tracking, vdso32=0, proc_mem.force_override=never, cgroup_no_v1=all.
+  * New "kernel>=X.Y" capability so version-dependent parameters are offered
+    only where the kernel understands them.
+
+ -- Jegly <jjjegly@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0000
+
 oss (1.1.1) unstable; urgency=medium
 
   * Release 1.1.1. Changes: https://github.com/jegly/OSS/releases/tag/v1.1.1

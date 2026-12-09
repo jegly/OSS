@@ -1,0 +1,27 @@
+#  Input method framework — ibus.
+#
+#  ibus runs for the whole session even when you only type one language, and it
+#  sits between the keyboard and every application. Turning it off is a per-user
+#  change, so it runs as you, not through pkexec — like the gsettings sections.
+
+[section]
+id           = "input"
+title        = "input"
+nav          = "Desktop"
+order        = 99
+syntax       = "usercmd"
+requires_pkg = "ibus"
+desc         = "The input-method daemon that every keystroke passes through."
+
+[[flag]]
+id      = "ibus_off"
+group   = "input / input method"
+key     = "ibus"
+value   = "off"
+default = "on"
+title   = "Disable ibus"
+desc    = "Stop the daemon, stop it coming back at login"
+why     = "It is a keyboard-to-application middleman most single-language setups do not need"
+help    = "Stops ibus-daemon now, sets im-config to none, and masks the GNOME ibus user service. Restart any app you want to stop using it. To undo: systemctl --user unmask org.freedesktop.IBus.session.GNOME.service and im-config -n ibus."
+risk    = "caution"
+breaks  = "Compose key, emoji picker, and non-Latin input methods (Chinese, Japanese, Korean, Indic)"

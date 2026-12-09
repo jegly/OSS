@@ -44,6 +44,7 @@ class ApplyOutcome:
     apparmor: dict = field(default_factory=dict)
     #: Integrity results, populated by the integrity_* calls.
     integrity: dict = field(default_factory=dict)
+    usb: dict = field(default_factory=dict)
     raw: str = ""
 
     @property
@@ -110,6 +111,11 @@ def read_apparmor() -> ApplyOutcome:
     actually running.
     """
     return _invoke({"version": 1, "action": "read-apparmor"})
+
+
+def read_usb_ports() -> ApplyOutcome:
+    """One privileged read of which USB ports rules.conf blocks (root-only file)."""
+    return _invoke({"version": 1, "action": "read-usb-ports"})
 
 
 def integrity_verify() -> ApplyOutcome:
@@ -329,6 +335,7 @@ def _parse(stdout: str, stderr: str, returncode: int) -> ApplyOutcome:
         firewall=dict(data.get("ufw", {})),
         apparmor=dict(data.get("apparmor", {})),
         integrity=dict(data.get("integrity", {})),
+        usb=dict(data.get("usb", {})),
         raw=stdout,
     )
 

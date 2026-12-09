@@ -8,6 +8,10 @@ name = "paranoid"
 desc = "Everything on, including the irreversible flags. This WILL break snaps, Wi-Fi, Bluetooth, USB storage and virtualisation. Test in a VM snapshot before it goes anywhere near a machine you need."
 
 [[set]]
+id = "abi_vsyscall32_off"
+value = "0"
+
+[[set]]
 id = "accept_local"
 value = "0"
 
@@ -316,10 +320,6 @@ id = "bootp_relay_default"
 value = "0"
 
 [[set]]
-id = "bpf_jit_enable_off"
-value = "0"
-
-[[set]]
 id = "bpf_jit_harden"
 value = "2"
 
@@ -330,6 +330,10 @@ value = "0"
 [[set]]
 id = "bpf_stats_enabled"
 value = "0"
+
+[[set]]
+id = "cgroup_no_v1_all"
+value = "all"
 
 [[set]]
 id = "conf_all_forwarding"
@@ -578,6 +582,10 @@ value = "1"
 [[set]]
 id = "ia32_emulation_off"
 value = "0"
+
+[[set]]
+id = "ibus_off"
+value = "off"
 
 [[set]]
 id = "icmp_echo_ignore_all"
@@ -886,6 +894,14 @@ value = "1G"
 [[set]]
 id = "kexec_load_disabled"
 value = "1"
+
+[[set]]
+id = "kexec_load_limit_panic"
+value = "0"
+
+[[set]]
+id = "kexec_load_limit_reboot"
+value = "0"
 
 [[set]]
 id = "kptr_restrict"
@@ -1792,6 +1808,10 @@ id = "netdev_max_backlog"
 value = "16384"
 
 [[set]]
+id = "nf_conntrack_tcp_loose_off"
+value = "0"
+
+[[set]]
 id = "nm_addr_gen_mode"
 value = "stable-privacy"
 
@@ -1930,6 +1950,10 @@ value = "false"
 [[set]]
 id = "privacy_usage_stats"
 value = "false"
+
+[[set]]
+id = "proc_mem_force_override_never"
+value = "never"
 
 [[set]]
 id = "promote_secondaries_all"
@@ -2697,6 +2721,10 @@ value = "0"
 
 [[set]]
 id = "usb_authorized_default"
+value = "0"
+
+[[set]]
+id = "vdso32_off"
 value = "0"
 
 [[set]]

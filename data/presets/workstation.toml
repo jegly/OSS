@@ -610,6 +610,10 @@ id = "journal_system_max_use"
 value = "1G"
 
 [[set]]
+id = "kexec_load_limit_reboot"
+value = "0"
+
+[[set]]
 id = "kptr_restrict"
 value = "2"
 

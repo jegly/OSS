@@ -46,6 +46,7 @@ SYNTAXES = (
     "grub",  # cmdline + GRUB_ vars (default/grub.d)
     "services",  # systemctl mask/disable, no file
     "gsettings",  # gsettings set, no file
+    "usercmd",  # per-user commands, no file (ibus)
     "auditd",  # audit rules
     "special",  # section handled by dedicated UI + code (ufw, fstab, perms, usb)
 )

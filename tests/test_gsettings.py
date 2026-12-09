@@ -85,5 +85,31 @@ class TestReadGsettings(unittest.TestCase):
             self.assertIn(" ", pair)
 
 
+class TestPlainGvariant(unittest.TestCase):
+    """gsettings prints typed values with a prefix; the catalogue does not."""
+
+    def test_strips_numeric_type_prefix(self) -> None:
+        self.assertEqual(probe._plain_gvariant("uint32 300"), "300")
+        self.assertEqual(probe._plain_gvariant("int64 -1"), "-1")
+        self.assertEqual(probe._plain_gvariant("double 1.5"), "1.5")
+
+    def test_strips_empty_array_annotation_and_quotes(self) -> None:
+        self.assertEqual(probe._plain_gvariant("@as []"), "[]")
+        self.assertEqual(probe._plain_gvariant("'lockscreen'"), "lockscreen")
+        self.assertEqual(probe._plain_gvariant("true"), "true")
+
+
+class TestBpfJitCapability(unittest.TestCase):
+    def test_follows_kernel_config(self) -> None:
+        real = probe.kernel_config_has
+        self.addCleanup(setattr, probe, "kernel_config_has", real)
+        probe.kernel_config_has = lambda option: True
+        self.assertFalse(probe.has_capability("bpf-jit-optional"))
+        probe.kernel_config_has = lambda option: False
+        self.assertTrue(probe.has_capability("bpf-jit-optional"))
+        probe.kernel_config_has = lambda option: None  # unreadable: do not hide it
+        self.assertTrue(probe.has_capability("bpf-jit-optional"))
+
+
 if __name__ == "__main__":
     unittest.main()
