@@ -298,7 +298,10 @@ def _split_cmdline(value: str) -> list[str]:
 
 
 def _body_grub_inplace(
-    pairs: list[tuple[Flag, str]], owning: list[Flag], current: str
+    pairs: list[tuple[Flag, str]],
+    owning: list[Flag],
+    current: str,
+    adopting: bool = False,
 ) -> str:
     """Merge the selection into an existing ``/etc/default/grub``.
 
@@ -313,12 +316,23 @@ def _body_grub_inplace(
     Tokens we do not manage (``quiet``, ``splash``, anything hand-added) keep
     their order at the front.
 
+    *adopting* is True the first time OSS touches a file somebody else wrote.
+    Nothing has been ticked yet at that point, so "not selected" cannot mean
+    "the user turned it off": a hand-hardened command line would have every
+    parameter OSS knows about — lockdown, module.sig_enforce, mitigations —
+    silently removed by the first Apply of an unrelated flag. When adopting, an
+    existing managed token is therefore kept unless the selection sets that same
+    key to a new value. Once the file carries our banner, unticking removes.
+
     A managed ``GRUB_*`` variable that is *not* selected is left exactly as it
     was rather than deleted: the distribution ships GRUB_TIMEOUT and friends, and
     removing a stock line is not what unticking a flag should mean. Restoring the
     .bak is the documented undo for an in-place target.
     """
     managed_tokens = {f.key for f in owning if not f.key.startswith("GRUB_")}
+    wanted_keys = {f.key for f, _ in pairs}
+    if adopting:
+        managed_tokens &= wanted_keys
     managed_vars = {f.key for f in owning if f.key.startswith("GRUB_")}
 
     wanted_tokens: list[str] = []
@@ -548,7 +562,9 @@ def render_section(
                 # Nothing selected and we have never written this file: leave the
                 # distribution's own grub defaults exactly as they are.
                 continue
-            content = IN_PLACE_BANNER + _body_grub_inplace(pairs, owning, existing)
+            content = IN_PLACE_BANNER + _body_grub_inplace(
+                pairs, owning, existing, adopting=not probe.is_ours(existing)
+            )
             if content != existing:
                 plan.writes.append(
                     FileWrite(

@@ -172,5 +172,37 @@ class TestCmdlineSplitting(unittest.TestCase):
         self.assertEqual(render._split_cmdline('""'), [])
 
 
+HAND_HARDENED = STOCK.replace(
+    'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"',
+    'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash lockdown=confidentiality '
+    'module.sig_enforce=1 nosmt=force init_on_alloc=1 vsyscall=none"',
+)
+
+
+class TestFirstAdoption(GrubCase):
+    """The first Apply on a hand-hardened file must not strip what is there."""
+
+    def test_keeps_every_existing_parameter_when_adding_one(self) -> None:
+        got = self.cmdline(self.merge({"vdso32_off": "0"}, HAND_HARDENED))
+        for token in ("lockdown=confidentiality", "module.sig_enforce=1",
+                      "nosmt=force", "init_on_alloc=1", "vsyscall=none",
+                      "quiet", "splash", "vdso32=0"):
+            self.assertIn(token, got)
+
+    def test_a_selected_key_replaces_its_old_value(self) -> None:
+        got = self.cmdline(self.merge({"init_on_alloc": "1"}, HAND_HARDENED)) \
+            if "init_on_alloc" in self.catalogue.flags else None
+        if got is not None:
+            self.assertEqual(sum(t.startswith("init_on_alloc") for t in got), 1)
+
+    def test_once_the_file_is_ours_unticking_still_removes(self) -> None:
+        first = self.merge({"vdso32_off": "0"}, HAND_HARDENED)
+        self.assertIn(branding.MARKER, first)
+        second = self.cmdline(self.merge({}, first))
+        # nothing selected and the file is ours: managed tokens go, hand-added stay
+        self.assertNotIn("vdso32=0", second)
+        self.assertIn("quiet", second)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1279,8 +1279,9 @@ default = "61515"
 title   = "No UTS namespaces"
 desc    = "Blocks per-process hostnames"
 why     = "Same reasoning; a process should not present a different hostname"
-risk    = "caution"
-breaks  = "Containers"
+help    = "DANGEROUS on a desktop. systemd gives many services their own hostname view (ProtectHostname=yes), and that needs a UTS namespace. With this at 0 polkit's password helper cannot start, so no authentication prompt ever appears — including this app's own Apply. Undo from a terminal: sudo sysctl -w user.max_uts_namespaces=60930 (or reboot, since this is not persisted unless applied)."
+risk    = "breaking"
+breaks  = "Containers, and every systemd service that isolates the hostname — including polkit's password prompt, which locks you out of Apply"
 
 [[flag]]
 id      = "max_cgroup_namespaces"
@@ -1291,8 +1292,8 @@ default = "61515"
 title   = "No cgroup namespaces"
 desc    = "Blocks private cgroup views"
 why     = "A private cgroup view is used to escape resource limits"
-risk    = "caution"
-breaks  = "Containers"
+risk    = "breaking"
+breaks  = "Containers, and services that ask systemd for a private cgroup namespace"
 
 [[flag]]
 id      = "max_time_namespaces"

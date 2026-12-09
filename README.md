@@ -34,10 +34,10 @@ Grab the package for your distribution from [Releases](https://github.com/jegly/
 
 | Distribution | Command |
 |---|---|
-| **Debian · Ubuntu · Mint · Pop!\_OS · elementary · Zorin** | `sudo apt install ./oss_1.2.1_all.deb` |
-| **Arch · Manjaro · EndeavourOS · CachyOS** | `sudo pacman -U oss-1.2.0-1-any.pkg.tar.*` |
-| **Fedora · Nobara · RHEL · Rocky · Alma** | `sudo dnf install oss-1.2.0-1.noarch.rpm oss-fonts-1.2.0-1.noarch.rpm` |
-| **openSUSE Tumbleweed · Leap** | `sudo zypper install oss-1.2.0-1.noarch.rpm oss-fonts-1.2.0-1.noarch.rpm` |
+| **Debian · Ubuntu · Mint · Pop!\_OS · elementary · Zorin** | `sudo apt install ./oss_1.2.2_all.deb` |
+| **Arch · Manjaro · EndeavourOS · CachyOS** | `sudo pacman -U oss-1.2.2-1-any.pkg.tar.*` |
+| **Fedora · Nobara · RHEL · Rocky · Alma** | `sudo dnf install oss-1.2.2-1.noarch.rpm oss-fonts-1.2.2-1.noarch.rpm` |
+| **openSUSE Tumbleweed · Leap** | `sudo zypper install oss-1.2.2-1.noarch.rpm oss-fonts-1.2.2-1.noarch.rpm` |
 
 The RPM ships the typefaces separately, so install both or the interface falls back to system fonts.
 
@@ -46,15 +46,15 @@ The RPM ships the typefaces separately, so install both or the interface falls b
 <!-- release-checksums:start -->
 | File | SHA-256 |
 |---|---|
-| `oss_1.2.1_all.deb` | *sha256:1ce95d854c5bbd7c229206f22a1a1933c4ffc7ae8ddf0cb55fc023d6d53045e0* |
+| `oss_1.2.2_all.deb` | *filled in by the release workflow* |
 
 Verify a download:
 
 ```bash
-sha256sum oss_1.2.1_all.deb
+sha256sum oss_1.2.2_all.deb
 ```
 
-The [build attestation](https://github.com/jegly/OSS/attestations) shows it was built by this repository's release workflow (with the GitHub CLI: `gh attestation verify oss_1.2.1_all.deb --repo jegly/OSS`).
+The [build attestation](https://github.com/jegly/OSS/attestations) shows it was built by this repository's release workflow (with the GitHub CLI: `gh attestation verify oss_1.2.2_all.deb --repo jegly/OSS`).
 <!-- release-checksums:end -->
 
 Or let it work out which one your system wants, build it, and install it:

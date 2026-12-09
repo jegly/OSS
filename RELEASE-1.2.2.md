@@ -1,8 +1,20 @@
-# OSS 1.2.0
+# OSS 1.2.2
 
 **27 sections · 699 settings · 345 tests**
 
 ## Fixed
+
+- **First Apply no longer strips a hand-hardened GRUB command line.** On a file
+  OSS had never written, every parameter the catalogue knows about that was not
+  ticked was removed — `lockdown`, `module.sig_enforce`, `nosmt`, `mitigations`
+  and the rest. A first Apply now keeps existing parameters; unticking removes
+  them only once OSS owns the file.
+- **A failed Apply now restores live sysctl values.** `sysctl --system` sets keys
+  as it goes; rollback restored the files but left already-set keys changed until
+  reboot, so "the system is as it was" was untrue.
+- **"No UTS namespaces" is rated breaking and kept out of every preset.** At 0 it
+  stops polkit's password helper from starting, so no authentication prompt
+  appears and Apply hangs on "Waiting for authentication".
 
 - **Desktop and Telemetry settings that "did not apply".** Two bugs. The root
   helper re-read gsettings with no session bus and marked every desktop flag as

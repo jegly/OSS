@@ -316,3 +316,26 @@ class TestOwnershipIsRefusedBeforeAnyWrite(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLiveSysctlRollback(unittest.TestCase):
+    """A key `sysctl --system` set before it failed must be set back."""
+
+    def test_restores_a_key_that_changed_and_leaves_the_rest(self) -> None:
+        ran: list[list[str]] = []
+        live = {"user.max_uts_namespaces": "0", "kernel.dmesg_restrict": "1"}
+        real_run, real_read = apply_module.run, apply_module.probe.read_sysctl
+        self.addCleanup(setattr, apply_module, "run", real_run)
+        self.addCleanup(setattr, apply_module.probe, "read_sysctl", real_read)
+        apply_module.run = lambda argv, stdin=None: (ran.append(list(argv)) or (0, ""))
+        apply_module.probe.read_sysctl = lambda key: (live[key], "ok")
+
+        result = apply_module.Result()
+        apply_module._rollback(
+            [], apply_module.Plan(), result, {},
+            {"user.max_uts_namespaces": "60930", "kernel.dmesg_restrict": "1"},
+        )
+        self.assertEqual(
+            ran, [["/usr/sbin/sysctl", "-w", "user.max_uts_namespaces=60930"]]
+        )
+        self.assertTrue(any("max_uts_namespaces" in s.detail for s in result.steps))

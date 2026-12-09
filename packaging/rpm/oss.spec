@@ -8,7 +8,7 @@
 #  tarball the Source0 below expects.
 
 Name:           oss
-Version:        1.2.0
+Version:        1.2.2
 Release:        1%{?dist}
 Summary:        Pick hardening flags, review the diff, apply once
 
@@ -80,7 +80,7 @@ you. Without this package OSS uses the system font.
 
 %prep
 # -n because the tarball GitHub serves for a tag unpacks to the *repository*
-# name, OSS-1.2.0, not to %{name}-%{version}. Without this the build fails on
+# name, OSS-1.2.2, not to %{name}-%{version}. Without this the build fails on
 # COPR and anywhere else that fetches Source0, while passing locally.
 %autosetup -n OSS-%{version}
 

@@ -1068,10 +1068,6 @@ id = "max_user_namespaces"
 value = "0"
 
 [[set]]
-id = "max_uts_namespaces"
-value = "0"
-
-[[set]]
 id = "mds"
 value = "full,nosmt"
 

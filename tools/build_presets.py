@@ -31,7 +31,15 @@ OUT = ROOT / "data" / "presets"
 #: Flags no derived preset should ever turn on by itself.
 #: - editable flags need a value only the user knows
 #: - one-way flags stay deliberate (§5.1), except in paranoid
+#: Flags that must not ship in any preset, whatever their risk rating. Applying
+#: "No UTS namespaces" stops polkit's password helper from starting, so the
+#: preset that included it left the user unable to authenticate an Apply.
+NEVER_IN_PRESETS = frozenset({"max_uts_namespaces"})
+
+
 def _skip(flag, catalogue, allow_one_way: bool) -> bool:
+    if flag.id in NEVER_IN_PRESETS:
+        return True
     section = catalogue.section(flag.section)
     if not section.implemented:
         return True

@@ -488,6 +488,15 @@ def apply_plan(
     # unit's enablement was *before* this transaction to undo a mask correctly,
     # and after the fact that information is gone.
     prior_units = probe.read_units() if any(c.mutates for c in plan.commands) else {}
+    # `sysctl --system` sets keys as it goes and stops at the first one the
+    # kernel rejects. The files are restored on rollback, but a key already set
+    # stays set in the running kernel until reboot — so the live values have to
+    # be put back by hand, and for that they have to be recorded first.
+    prior_sysctl = (
+        _snapshot_sysctl(catalogue, selection)
+        if any(_is_sysctl_reload(c.argv) for c in plan.commands)
+        else {}
+    )
     try:
         # 1. Validate every candidate before anything is written.
         progress(f"Checking {len(plan.writes)} file(s) before writing anything")
@@ -605,7 +614,7 @@ def apply_plan(
     except ApplyError as exc:
         result.ok = False
         result.error = str(exc)
-        result.rolled_back = _rollback(touched, plan, result, prior_units)
+        result.rolled_back = _rollback(touched, plan, result, prior_units, prior_sysctl)
         return result
     except Exception as exc:
         # Deliberately everything, not just OSError. Each of the sub-planners
@@ -619,7 +628,7 @@ def apply_plan(
         # as it was found.
         result.ok = False
         result.error = f"{type(exc).__name__}: {exc}"
-        result.rolled_back = _rollback(touched, plan, result, prior_units)
+        result.rolled_back = _rollback(touched, plan, result, prior_units, prior_sysctl)
         return result
 
     # 4. Read back. Invalid sysctl keys fail silently, so this is the only way to
@@ -668,6 +677,7 @@ def _rollback(
     plan: Plan,
     result: Result,
     prior_units: dict[str, str] | None = None,
+    prior_sysctl: dict[str, str] | None = None,
 ) -> bool:
     """Restore every file we changed and put the system back over the top.
 
@@ -717,7 +727,33 @@ def _rollback(
         result.steps.append(
             Step("command", f"rollback: {shlex.join(inverse)}", code == 0, output)
         )
+
+    # Re-running `sysctl --system` above re-reads files; it cannot un-set a key
+    # whose line we just removed. Put those back to what they were.
+    for key, old in (prior_sysctl or {}).items():
+        now, status = probe.read_sysctl(key)
+        if status != "ok" or now == old:
+            continue
+        code, output = run(["/usr/sbin/sysctl", "-w", f"{key}={old}"])
+        if code != 0:
+            restored = False
+        result.steps.append(
+            Step("command", f"rollback: sysctl -w {key}={old}", code == 0, output)
+        )
     return restored
+
+
+def _snapshot_sysctl(catalogue: Catalogue, selection: dict[str, str]) -> dict[str, str]:
+    """Live value of every selected sysctl key that can be read back."""
+    out: dict[str, str] = {}
+    for flag_id in selection:
+        flag = catalogue.get(flag_id)
+        if flag is None or catalogue.section(flag.section).id != "sysctl":
+            continue
+        value, status = probe.read_sysctl(flag.key)
+        if status == "ok" and value is not None:
+            out[flag.key] = value
+    return out
 
 
 def read_back(

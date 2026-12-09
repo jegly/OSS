@@ -1,3 +1,13 @@
+oss (1.2.2) unstable; urgency=medium
+
+  * First Apply no longer removes the parameters of a hand-hardened
+    /etc/default/grub that the catalogue knows about.
+  * A failed Apply restores the live sysctl values it had already changed.
+  * user.max_uts_namespaces is rated breaking (it stops polkit's password
+    helper) and is excluded from every preset.
+
+ -- Jegly <jjjegly@gmail.com>  Wed, 09 Dec 2026 16:30:00 +0000
+
 oss (1.2.1) unstable; urgency=medium
 
   * Release 1.2.1. Changes: https://github.com/jegly/OSS/releases/tag/v1.2.1
