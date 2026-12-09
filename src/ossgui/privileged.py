@@ -45,6 +45,7 @@ class ApplyOutcome:
     #: Integrity results, populated by the integrity_* calls.
     integrity: dict = field(default_factory=dict)
     usb: dict = field(default_factory=dict)
+    notes: dict = field(default_factory=dict)
     raw: str = ""
 
     @property
@@ -336,6 +337,7 @@ def _parse(stdout: str, stderr: str, returncode: int) -> ApplyOutcome:
         apparmor=dict(data.get("apparmor", {})),
         integrity=dict(data.get("integrity", {})),
         usb=dict(data.get("usb", {})),
+        notes=dict(data.get("notes", {})),
         raw=stdout,
     )
 

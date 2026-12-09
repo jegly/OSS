@@ -932,7 +932,8 @@ class ApplyProgressDialog(Adw.Window):
                 group.add(
                     ReviewDialog._row(
                         flag.title if flag else flag_id,
-                        f"{flag.key if flag else ''} — {outcome.outcomes[flag_id]}",
+                        (f"{flag.key if flag else ''} — {outcome.outcomes[flag_id]}"
+                         + (f"\n{outcome.notes[flag_id]}" if flag_id in outcome.notes else "")),
                     )
                 )
             page.add(group)

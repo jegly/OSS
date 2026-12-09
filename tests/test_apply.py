@@ -517,3 +517,36 @@ class TestInPlaceFilesAreNotOurs(SandboxCase):
                 "a file carrying this banner must be recognised as ours",
             )
         self.assertFalse(probe.is_ours("# just some other config file\n"))
+
+
+class TestSysctlOverrides(unittest.TestCase):
+    """A hand-written file that sorts after 99-oss.conf undoes our value."""
+
+    def test_names_the_file_that_loads_later(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from ossgui import apply as apply_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "99-oss.conf").write_text("kernel.io_uring_disabled = 2\n")
+            (d / "custom.conf").write_text("# mine\nkernel.io_uring_disabled = 1\n")
+            (d / "50-early.conf").write_text("kernel.io_uring_disabled = 0\n")
+            got = apply_module.sysctl_overrides(
+                "kernel.io_uring_disabled", "2", dirs=(tmp,), legacy=str(d / "none")
+            )
+        self.assertEqual([(Path(p).name, n, v) for p, n, v in got], [("custom.conf", 2, "1")])
+
+    def test_a_later_file_agreeing_with_us_is_not_an_override(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from ossgui import apply as apply_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "custom.conf").write_text("kernel.io_uring_disabled=2\n")
+            self.assertEqual(
+                apply_module.sysctl_overrides(
+                    "kernel.io_uring_disabled", "2", dirs=(tmp,), legacy="/nonexistent"
+                ),
+                [],
+            )

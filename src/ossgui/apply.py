@@ -81,6 +81,8 @@ class Result:
     apparmor: dict = field(default_factory=dict)
     #: Integrity results: package verification, or a baseline capture/check.
     integrity: dict = field(default_factory=dict)
+    #: flag id -> why a flag did not take, when something specific is known.
+    notes: dict = field(default_factory=dict)
     #: Blocked USB port names, for the read-only query the usb page makes.
     usb: dict = field(default_factory=dict)
 
@@ -635,6 +637,7 @@ def apply_plan(
     #    know whether what we wrote actually took (§8).
     progress(f"Reading {len(selection)} setting(s) back off the live system")
     result.outcomes, result.needs_reboot = read_back(catalogue, selection)
+    result.notes = explain_failures(catalogue, selection, result.outcomes)
     result.steps.append(
         Step("readback", f"{len(result.outcomes)} flags re-read", True)
     )
@@ -754,6 +757,74 @@ def _snapshot_sysctl(catalogue: Catalogue, selection: dict[str, str]) -> dict[st
         if status == "ok" and value is not None:
             out[flag.key] = value
     return out
+
+
+SYSCTL_DIRS = (
+    "/etc/sysctl.d", "/run/sysctl.d", "/usr/local/lib/sysctl.d",
+    "/usr/lib/sysctl.d", "/lib/sysctl.d",
+)
+SYSCTL_OURS = "99-oss.conf"
+
+
+def sysctl_overrides(
+    key: str, wanted: str, dirs: tuple[str, ...] = SYSCTL_DIRS,
+    legacy: str = "/etc/sysctl.conf",
+) -> list[tuple[str, int, str]]:
+    """Later-loading files that set *key* to something other than *wanted*.
+
+    systemd-sysctl applies every ``*.conf`` in lexical order of file *name*,
+    across all the directories, and the last assignment wins. Digits sort before
+    letters, so our ``99-oss.conf`` loads before ``custom.conf`` and
+    ``sysctl.conf`` — a hand-written file with a letter-first name silently
+    undoes what we just applied. A file of the same name in an earlier
+    directory shadows the later one, and /etc/sysctl.conf loads last of all.
+    """
+    by_name: dict[str, Path] = {}
+    for directory in dirs:
+        base = Path(directory)
+        if not base.is_dir():
+            continue
+        for entry in sorted(base.glob("*.conf")):
+            by_name.setdefault(entry.name, entry)
+    ordered = [by_name[name] for name in sorted(by_name) if name > SYSCTL_OURS]
+    if Path(legacy).is_file():
+        ordered.append(Path(legacy))
+
+    found: list[tuple[str, int, str]] = []
+    for path in ordered:
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for number, line in enumerate(lines, 1):
+            text = line.strip()
+            if not text or text[0] in "#;":
+                continue
+            name, sep, value = text.partition("=")
+            if sep and name.strip().lstrip("-") == key and " ".join(value.split()) != wanted:
+                found.append((str(path), number, " ".join(value.split())))
+    return found
+
+
+def explain_failures(
+    catalogue: Catalogue, selection: dict[str, str], outcomes: dict[str, str]
+) -> dict[str, str]:
+    """A reason for each sysctl flag that did not take, where one can be found."""
+    notes: dict[str, str] = {}
+    for flag_id, state in outcomes.items():
+        if state not in ("didnt-take", "failed"):
+            continue
+        flag = catalogue.get(flag_id)
+        if flag is None or catalogue.section(flag.section).id != "sysctl":
+            continue
+        later = sysctl_overrides(flag.key, selection.get(flag_id, flag.value))
+        if later:
+            path, number, value = later[-1]
+            notes[flag_id] = (
+                f"{path} line {number} sets it to {value} and loads after OSS's "
+                f"file, so it wins. Edit or remove that line."
+            )
+    return notes
 
 
 def read_back(
